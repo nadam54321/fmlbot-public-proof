@@ -21,7 +21,12 @@ load_dotenv(REPO_ROOT / ".env")
 # --- Config ---
 KIE_API_KEY = os.getenv("KIE_API_KEY")
 BASE_URL = "https://api.kie.ai/api/v1/jobs"
-MASTER_REFERENCE_URL = "https://litter.catbox.moe/wci74v.png"
+
+# Master reference image. Resolved at runtime by get_master_reference_url():
+#   1. FML_MASTER_URL env (the production R2-hosted copy), or
+#   2. upload the checked-in references/master_v4.png to a temp host.
+MASTER_REFERENCE_FILE = REPO_ROOT / "references" / "master_v4.png"
+_master_reference_url_cache: "str | None" = None
 
 STYLE_PROMPT = """Apply the facepalm pose from the second image to the character in the first image. Keep the first image's art style exactly. Use a clean solid or gradient background suitable for a PFP."""
 
@@ -82,8 +87,32 @@ def get_image_url(image_input: str) -> str:
     return upload_local_image(str(path))
 
 
-def create_task(input_image_url: str, reference_url: str = MASTER_REFERENCE_URL) -> str:
+def get_master_reference_url() -> str:
+    """Resolve the master reference image to a public URL.
+
+    Prefers FML_MASTER_URL (production R2 copy); otherwise uploads the
+    checked-in references/master_v4.png to a temp host once per run.
+    """
+    global _master_reference_url_cache
+    if _master_reference_url_cache:
+        return _master_reference_url_cache
+    env_url = os.getenv("FML_MASTER_URL")
+    if env_url:
+        _master_reference_url_cache = env_url
+        return env_url
+    if not MASTER_REFERENCE_FILE.exists():
+        print(f"ERROR: master reference not found at {MASTER_REFERENCE_FILE}")
+        print("       Set FML_MASTER_URL or restore references/master_v4.png")
+        sys.exit(1)
+    print(f"  Uploading master reference: {MASTER_REFERENCE_FILE.name}")
+    _master_reference_url_cache = upload_local_image(str(MASTER_REFERENCE_FILE))
+    return _master_reference_url_cache
+
+
+def create_task(input_image_url: str, reference_url: "str | None" = None) -> str:
     """Submit a style-transfer task to kie.ai. Returns the task ID."""
+    if reference_url is None:
+        reference_url = get_master_reference_url()
     if not KIE_API_KEY or KIE_API_KEY == "your_kie_api_key_here":
         print("ERROR: Set KIE_API_KEY in .env file.")
         print("Get your API key at: https://kie.ai/api-key")
@@ -185,10 +214,13 @@ def facepalm(input_image: str, output_path: str = None) -> str:
     """Main pipeline: take an input image and produce a facepalm-style version."""
     print(f"\n[FML Bot] Converting to facepalm style...")
     print(f"  Input: {input_image}")
-    print(f"  Reference: {MASTER_REFERENCE_URL}")
 
     # Resolve input image to a public URL
     input_url = get_image_url(input_image)
+
+    # Resolve master reference (FML_MASTER_URL env or upload checked-in file)
+    master_url = get_master_reference_url()
+    print(f"  Reference: {master_url}")
 
     # Determine output path
     if output_path is None:
@@ -196,7 +228,7 @@ def facepalm(input_image: str, output_path: str = None) -> str:
         output_path = str(REPO_ROOT / "previews" / f"{name}_out.png")
 
     # Create task
-    task_id = create_task(input_url)
+    task_id = create_task(input_url, master_url)
 
     # Poll for result
     print("  Waiting for generation...")
