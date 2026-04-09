@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+output/
+previews/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+node_modules/
+supabase/.temp/
+supabase/.branches/
+.vercel
+.next
+dist/
+build/
