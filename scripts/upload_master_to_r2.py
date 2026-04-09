@@ -13,21 +13,20 @@ from botocore.config import Config
 REPO_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(REPO_ROOT / ".env")
 
-ENDPOINT = os.getenv("CLOUDFLARE_R2_ENDPOINT")
-ACCESS_KEY = os.getenv("CLOUDFLARE_R2_ACCESS_KEY")
-SECRET_KEY = os.getenv("CLOUDFLARE_R2_SECRET_KEY")
-BUCKET = os.getenv("R2_BUCKET_GENERATIONS", "bloblet-user-generations")
-PUBLIC_BASE = os.getenv("R2_PUBLIC_URL", "")
+ENDPOINT = os.getenv("R2_ENDPOINT")
+ACCESS_KEY = os.getenv("R2_ACCESS_KEY_ID")
+SECRET_KEY = os.getenv("R2_SECRET_ACCESS_KEY")
+BUCKET = os.getenv("R2_BUCKET")
+PUBLIC_BASE = os.getenv("R2_PUBLIC_BASE", "")
 
 if not all([ENDPOINT, ACCESS_KEY, SECRET_KEY, BUCKET]):
-    sys.exit("ERROR: missing R2 env vars")
+    sys.exit("ERROR: missing R2 env vars (R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET)")
 
 MASTER_FILE = REPO_ROOT / "references" / "master_v4.png"
 if not MASTER_FILE.exists():
     sys.exit(f"ERROR: master file not found at {MASTER_FILE}")
 
-# Match the existing meme-gen-service reference asset layout:
-#   reference/<project-slug>/<label>/<filename>
+# Reference asset layout: reference/<project-slug>/<label>/<filename>
 STORAGE_KEY = "reference/fmlbot/facepalm/master_v4.png"
 
 s3 = boto3.client(

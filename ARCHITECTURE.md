@@ -127,7 +127,7 @@ These are non-obvious constraints discovered through testing — read carefully:
 |---|---|---|
 | **kie.ai** | Image generation (`nano-banana-2`) | Supabase secret `KIE_API_KEY` |
 | **OpenAI** | Random-mode prompt generation (`gpt-5.4-mini`) | Supabase secret `OPENAI_API_KEY` |
-| **Cloudflare R2** | Master reference image hosting | Supabase secrets `CLOUDFLARE_R2_*` |
+| **Cloudflare R2** | Master reference image hosting | Supabase secrets `R2_*` |
 | **Upstash Redis** | Rate limiting + cooldown counters | Supabase secrets `UPSTASH_REDIS_REST_*` |
 | **Supabase Postgres** | Multi-tenant project schema, task log | `INTERNAL_SUPABASE_*` env on edge functions |
 | **Telegram Bot API** | User interface | Bot token `TELEGRAM_BOT_TOKEN_FMLBOT` (Supabase secret) |
@@ -136,11 +136,9 @@ These are non-obvious constraints discovered through testing — read carefully:
 
 ## 4. Supabase project structure
 
-We **reuse** an existing Supabase project (`YOUR_PROJECT_REF`) that hosts
-multiple meme bots — including `curry-nigga`, `naked-jim`, `willbur-bot`,
-`artgen-bot`, and now `fmlbot`. This is the **meme-gen-service** platform
-the user already operates. Source code reference repo:
-`github.com/YOUR_ORG/YOUR_OTHER_REPO`.
+We **reuse** an existing multi-tenant Supabase project (`YOUR_PROJECT_REF`)
+that the team already operates for several Telegram bots; `fmlbot` is one
+tenant inside that shared project.
 
 ### Why reuse?
 
@@ -157,7 +155,7 @@ shared tables but never touch the other bots' rows.
 
 ### Database tables we use
 
-All shared with the meme-gen-service platform. We do NOT create new tables —
+All shared with the host multi-tenant project. We do NOT create new tables —
 we just insert rows.
 
 | Table | What we put there | Filter |
@@ -466,7 +464,7 @@ To make a NEW version, change `STORAGE_KEY` in the upload script and update
 
 | Decision | Why |
 |---|---|
-| Reuse meme-gen-service Supabase project | Saves ~1-2 weeks of building parallel infra |
+| Reuse the team's existing multi-tenant Supabase project | Saves ~1-2 weeks of building parallel infra |
 | Three `fml-*` functions instead of modifying shared ones | Zero risk to other bots on the platform |
 | nano-banana-2 (Google) over seedream | Faster, smaller native JPEG output, photo-realistic celebrity transforms via PFP mode |
 | Killed themed random mode | LLM mis-classified things like "jerry rat" as real people; only `/fmlpfp random` and PFP mode now |
@@ -506,9 +504,11 @@ See `.env.example`. Critical ones for local dev:
 | `SUPABASE_SERVICE_ROLE_KEY` | scripts | bypasses RLS for DB inserts |
 | `OPENAI_API_KEY` | edge functions | For random-mode prompt gen |
 | `OPENAI_MODEL` | edge functions | Default `gpt-5.4-mini` |
-| `CLOUDFLARE_R2_*` | scripts only | For uploading master ref to R2 |
-| `R2_BUCKET_GENERATIONS` | scripts | Default `bloblet-user-generations` |
-| `R2_PUBLIC_URL` | scripts | Default `https://YOUR_R2_PUBLIC_BUCKET.r2.dev` |
+| `R2_ENDPOINT` | scripts | Cloudflare R2 S3 endpoint URL |
+| `R2_ACCESS_KEY_ID` | scripts | R2 access key |
+| `R2_SECRET_ACCESS_KEY` | scripts | R2 secret key |
+| `R2_BUCKET` | scripts | Bucket holding the master reference asset |
+| `R2_PUBLIC_BASE` | scripts | Public base URL for the bucket (e.g. `https://<id>.r2.dev`) |
 | `FML_MASTER_URL` | scripts | Full R2 URL of `master_v4.png` |
 | `TELEGRAM_BOT_TOKEN` | scripts | Bot token (also stored as Supabase secret `TELEGRAM_BOT_TOKEN_FMLBOT`) |
 | `FAL_KEY` | scripts only | For benchmark scripts |
